@@ -68,12 +68,38 @@ fun HistoryScreen(s: UiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** 전체 기간 요약: 추천한 주, 결과 확인한 주, 당첨된 주와 등수별 세트 수 */
+/** 등수별 이론 확률 (한 세트 기준, 전체 8,145,060가지 조합 중 해당 등수 조합 수) */
+private val THEORY = mapOf(
+    1 to 1L,
+    2 to 6L,
+    3 to 228L,
+    4 to 11_115L,
+    5 to 182_780L,
+)
+private const val ALL_COMBOS = 8_145_060L
+
+private fun pct(n: Long, total: Long): String =
+    if (total == 0L) "-" else String.format(java.util.Locale.US, "%.2f%%", n * 100.0 / total)
+
+/** rank가 0이면 1~5등 전체(당첨 합계)의 이론 확률 */
+private fun theoryText(rank: Int): String {
+    val ways = if (rank == 0) THEORY.values.sum() else THEORY.getValue(rank)
+    val oneIn = ALL_COMBOS.toDouble() / ways
+    val percent = ways * 100.0 / ALL_COMBOS
+    val p = if (percent >= 0.01) String.format(java.util.Locale.US, "%.2f%%", percent)
+    else String.format(java.util.Locale.US, "%.5f%%", percent)
+    return "$p (1/${String.format(java.util.Locale.US, "%,d", Math.round(oneIn))})"
+}
+
+/** 전체 기간 요약: 추천한 주, 결과 확인한 주, 당첨된 주와 등수별 누적 확률 */
 @Composable
 private fun SummaryCard(records: List<Recommendation>) {
     val checked = records.mapNotNull { it.check }
     val winWeeks = checked.count { it.bestRank > 0 }
-    val rankCounts = checked.flatMap { it.sets }.filter { it.rank > 0 }.groupingBy { it.rank }.eachCount()
+    val allSets = checked.flatMap { it.sets }
+    val totalSets = allSets.size.toLong()
+    val rankCounts = allSets.filter { it.rank > 0 }.groupingBy { it.rank }.eachCount()
+    val winSets = rankCounts.values.sum().toLong()
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,13 +109,47 @@ private fun SummaryCard(records: List<Recommendation>) {
                 Stat("당첨", "${winWeeks}주", Modifier.weight(1f))
             }
             HorizontalDivider()
-            Row(Modifier.fillMaxWidth()) {
-                (1..5).forEach { rank ->
-                    Stat("${rank}등", "${rankCounts[rank] ?: 0}", Modifier.weight(1f), small = true)
-                }
+            Text("등수별 누적 확률 (결과 확인한 ${totalSets}세트 기준)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            ProbRow("등수", "당첨 세트", "누적 확률", "이론 확률", header = true)
+            (1..5).forEach { rank ->
+                val n = (rankCounts[rank] ?: 0).toLong()
+                ProbRow("${rank}등", "$n", pct(n, totalSets), theoryText(rank))
             }
-            Text("등수별 숫자는 당첨된 세트 수예요. (한 주에 3세트)", fontSize = 11.sp, color = Color.Gray)
+            HorizontalDivider()
+            ProbRow(
+                "합계",
+                "$winSets",
+                pct(winSets, totalSets),
+                theoryText(0),
+                bold = true,
+            )
+            Text(
+                "누적 확률 = 등수별 당첨 세트 ÷ 결과 확인한 전체 세트(한 주 3세트). " +
+                    "이론 확률은 아무 번호나 한 세트를 샀을 때의 확률이에요.",
+                fontSize = 11.sp,
+                color = Color.Gray,
+            )
         }
+    }
+}
+
+@Composable
+private fun ProbRow(
+    rank: String,
+    count: String,
+    actual: String,
+    theory: String,
+    header: Boolean = false,
+    bold: Boolean = false,
+) {
+    val color = if (header) Color.Gray else Color.Unspecified
+    val weight = if (header || bold) FontWeight.Bold else FontWeight.Normal
+    val size = if (header) 11.sp else 13.sp
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(rank, Modifier.weight(0.8f), color = color, fontWeight = weight, fontSize = size)
+        Text(count, Modifier.weight(1f), color = color, fontWeight = weight, fontSize = size)
+        Text(actual, Modifier.weight(1.1f), color = color, fontWeight = weight, fontSize = size)
+        Text(theory, Modifier.weight(2.2f), color = color, fontWeight = weight, fontSize = size)
     }
 }
 
