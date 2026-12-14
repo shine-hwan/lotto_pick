@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -70,13 +71,21 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                     icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
                     label = { Text("당첨 기록") },
                 )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                    label = { Text("통계") },
+                )
             }
         },
     ) { padding ->
         if (tab == 0) {
             HomeContent(s, Modifier.padding(padding), onRefresh = vm::refresh, onOpenHistory = { tab = 1 })
-        } else {
+        } else if (tab == 1) {
             HistoryScreen(s, Modifier.padding(padding))
+        } else {
+            StatsScreen(s, Modifier.padding(padding))
         }
     }
 }

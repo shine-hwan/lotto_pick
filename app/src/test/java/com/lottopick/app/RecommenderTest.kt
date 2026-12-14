@@ -3,6 +3,7 @@ package com.lottopick.app
 import com.lottopick.app.domain.Draw
 import com.lottopick.app.domain.DrawSchedule
 import com.lottopick.app.domain.Recommender
+import com.lottopick.app.domain.Stats
 import com.lottopick.app.domain.Tier
 import com.lottopick.app.domain.WinChecker
 import org.junit.Assert.assertEquals
@@ -46,5 +47,12 @@ class RecommenderTest {
         assertEquals(4, r(3, 10, 13, 17, 1, 2))
         assertEquals(5, r(3, 10, 13, 1, 2, 4))
         assertEquals(0, r(3, 10, 42, 1, 2, 4)) // 2개 + 보너스는 낙첨
+    }
+
+    @Test
+    fun consecutiveRuns() {
+        assertEquals(listOf(listOf(3, 4, 5), listOf(20, 21)), Stats.consecutiveRuns(listOf(21, 3, 40, 5, 20, 4)))
+        assertEquals(emptyList<List<Int>>(), Stats.consecutiveRuns(listOf(1, 3, 5, 7, 9, 11)))
+        assertEquals(listOf(listOf(44, 45)), Stats.consecutiveRuns(listOf(1, 10, 20, 30, 44, 45)))
     }
 }
