@@ -12,11 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,16 +51,45 @@ import com.lottopick.app.domain.SetResult
 @Composable
 fun MainScreen(vm: MainViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     s.newResult?.let { rec -> NewResultDialog(rec, onDismiss = vm::dismissNewResult) }
 
-    Scaffold { padding ->
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                    label = { Text("추천") },
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                    label = { Text("당첨 기록") },
+                )
+            }
+        },
+    ) { padding ->
+        if (tab == 0) {
+            HomeContent(s, Modifier.padding(padding), onRefresh = vm::refresh, onOpenHistory = { tab = 1 })
+        } else {
+            HistoryScreen(s, Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun HomeContent(s: UiState, modifier: Modifier, onRefresh: () -> Unit, onOpenHistory: () -> Unit) {
+    run {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = modifier.fillMaxSize(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(s, onRefresh = vm::refresh) }
+            item { Header(s, onRefresh = onRefresh) }
 
             s.lastResult?.let { rec -> item { LastResultCard(rec) } }
 
@@ -81,14 +119,10 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
 
             if (s.history.isNotEmpty()) {
                 item {
-                    Text(
-                        "지난 추천",
-                        modifier = Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    OutlinedButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) {
+                        Text("지난 추천 ${s.history.size}주 당첨 기록 보기")
+                    }
                 }
-                items(s.history, key = { it.targetDraw }) { rec -> HistoryItem(rec) }
             }
 
             item {
@@ -156,7 +190,7 @@ private fun RecommendationSet(index: Int, set: List<PickedNumber>, result: SetRe
 }
 
 @Composable
-private fun RankBadge(r: SetResult) {
+internal fun RankBadge(r: SetResult) {
     val bg = if (r.rank == 0) Color(0xFFBDBDBD) else Color(0xFFE53935)
     Box(
         Modifier.background(bg, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
@@ -216,25 +250,7 @@ private fun NewResultDialog(rec: Recommendation, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun HistoryItem(rec: Recommendation) {
-    val check = rec.check
-    val best = check?.bestRank ?: 0
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            when {
-                check == null -> "${rec.targetDraw}회 — 결과 대기 중"
-                best > 0 -> "${rec.targetDraw}회 — 최고 ${best}등"
-                else -> "${rec.targetDraw}회 — 낙첨"
-            },
-            fontWeight = FontWeight.SemiBold,
-        )
-        check?.let { BallRow(it.winning, bonus = it.bonus) }
-        rec.sets.forEachIndexed { i, set -> RecommendationSet(i + 1, set, check?.sets?.getOrNull(i)) }
-    }
-}
-
-@Composable
-private fun BallRow(numbers: List<Int>, bonus: Int?) {
+internal fun BallRow(numbers: List<Int>, bonus: Int?) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         numbers.sorted().forEach { Ball(it, size = 30) }
         bonus?.let {
@@ -245,7 +261,7 @@ private fun BallRow(numbers: List<Int>, bonus: Int?) {
 }
 
 @Composable
-private fun Ball(n: Int, modifier: Modifier = Modifier, size: Int = 40) {
+internal fun Ball(n: Int, modifier: Modifier = Modifier, size: Int = 40) {
     Box(
         modifier = modifier.size(size.dp).background(ballColor(n), CircleShape),
         contentAlignment = Alignment.Center,

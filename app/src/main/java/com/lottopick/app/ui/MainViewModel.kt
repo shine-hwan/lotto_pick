@@ -24,6 +24,8 @@ data class UiState(
     val current: Recommendation? = null,
     /** 지난 추천들 */
     val history: List<Recommendation> = emptyList(),
+    /** 이번 주를 포함한 모든 추천 (최신 회차가 먼저) */
+    val records: List<Recommendation> = emptyList(),
     /** 회차 번호 → 당첨 결과 (지난 추천과 맞춰 보기용) */
     val results: Map<Int, Draw> = emptyMap(),
     val message: String? = null,
@@ -118,6 +120,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             targetDraw = target,
             current = current,
             history = recs.filter { it.targetDraw != target },
+            records = recs.sortedByDescending { it.targetDraw },
             results = draws.associateBy { it.drawNo },
             message = note,
             lastResult = recs.filter { it.check != null }.maxByOrNull { it.targetDraw },
